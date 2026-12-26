@@ -1,0 +1,148 @@
+table Sales
+	lineageTag: aca89d19-569a-4283-97e1-b8d94aad8997
+
+	measure 'Total Sales' = SUM(Sales[Amount])
+		formatString: \$#,0
+		lineageTag: 2e7c210e-1521-4537-9459-acd4e790ee91
+
+	measure 'Total Orders' = DISTINCTCOUNT(Sales[transaction_id])
+		formatString: #,0
+		lineageTag: 5b897f31-909c-44be-ad00-17700d1d3cd5
+
+	measure 'Total Quantity' = SUM(Sales[transaction_qty])
+		formatString: #,0
+		lineageTag: da42c1a2-2e32-4ffc-84fd-e10e3022c80d
+
+	measure 'Average Order Value' = DIVIDE([Total Sales], [Total Orders])
+		formatString: \$#,0.00
+		lineageTag: 725c6ab0-0d9d-486b-ba07-f8f51f965231
+
+	measure 'Sales %' = DIVIDE([Total Sales], CALCULATE([Total Sales], ALL(Sales)))
+		formatString: 0.0%
+		lineageTag: 5a744d8c-cb11-458c-9c7f-60232fb23e73
+
+	column transaction_id
+		dataType: int64
+		formatString: 0
+		lineageTag: d09dd6ec-f41f-43bd-b293-4764d91ab850
+		summarizeBy: none
+		sourceColumn: transaction_id
+
+	column transaction_date
+		dataType: dateTime
+		formatString: dd-mmm-yyyy
+		lineageTag: 76f26c4b-b9ce-4306-a2f6-06a0b8dc2aa8
+		summarizeBy: none
+		sourceColumn: transaction_date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column transaction_time
+		dataType: dateTime
+		formatString: hh:nn:ss
+		lineageTag: ebcccd86-2aa7-46cf-992f-31be4253934a
+		summarizeBy: none
+		sourceColumn: transaction_time
+
+		annotation UnderlyingDateTimeDataType = Time
+
+	column transaction_qty
+		dataType: int64
+		formatString: 0
+		lineageTag: 87563052-2978-4b9c-8e25-9390e8c389a9
+		summarizeBy: none
+		sourceColumn: transaction_qty
+
+	column store_id
+		dataType: int64
+		formatString: 0
+		lineageTag: a0d65709-acaf-4fc7-9676-71cf927da266
+		summarizeBy: none
+		sourceColumn: store_id
+
+	column store_location
+		dataType: string
+		lineageTag: 4876bf89-2c57-4f39-9133-b3e036722ba0
+		summarizeBy: none
+		sourceColumn: store_location
+
+	column product_id
+		dataType: int64
+		formatString: 0
+		lineageTag: ac4521c0-1711-494e-af27-5b87952d322c
+		summarizeBy: none
+		sourceColumn: product_id
+
+	column unit_price
+		dataType: double
+		formatString: 0.00
+		lineageTag: 0aca9b7b-011f-4cb0-af71-f8119acce264
+		summarizeBy: none
+		sourceColumn: unit_price
+
+	column product_category
+		dataType: string
+		lineageTag: d5c95d0a-85cf-493f-9284-8bc32c93e7b3
+		summarizeBy: none
+		sourceColumn: product_category
+
+	column product_type
+		dataType: string
+		lineageTag: 501ef383-34df-436a-8cf0-bc09b7680399
+		summarizeBy: none
+		sourceColumn: product_type
+
+	column product_detail
+		dataType: string
+		lineageTag: 244191cc-b054-414d-9f46-f5a92d45bc4c
+		summarizeBy: none
+		sourceColumn: product_detail
+
+	column Amount = Sales[transaction_qty] * Sales[unit_price]
+		dataType: double
+		formatString: 0.00
+		lineageTag: fcdf602e-8ec5-418b-9e4e-f5c0b98bbd6d
+		summarizeBy: none
+
+	column Hour = HOUR(Sales[transaction_time])
+		dataType: int64
+		formatString: 0
+		lineageTag: 76fabbe3-0315-4206-9731-838463f05cf5
+		summarizeBy: none
+
+	column Month = FORMAT(Sales[transaction_date], "mmm")
+		dataType: string
+		lineageTag: 4b39e6dc-811d-40c3-9b49-198d42b3d48a
+		summarizeBy: none
+		sortByColumn: 'Month No'
+
+	column 'Month No' = MONTH(Sales[transaction_date])
+		dataType: int64
+		formatString: 0
+		lineageTag: 7407a919-1667-40f5-8bf7-64cd2bcfd954
+		summarizeBy: none
+
+	column Day = FORMAT(Sales[transaction_date], "ddd")
+		dataType: string
+		lineageTag: c970d347-7977-497d-ab24-83909af8e75c
+		summarizeBy: none
+		sortByColumn: 'Day No'
+
+	column 'Day No' = WEEKDAY(Sales[transaction_date], 2)
+		dataType: int64
+		formatString: 0
+		lineageTag: 2868d534-139c-425a-96a2-7bbd5543b838
+		summarizeBy: none
+
+	partition Sales = m
+		mode: import
+		source =
+				let
+				    Source = Excel.Workbook(Web.Contents("https://raw.githubusercontent.com/Sanjeevi-Sriram/coffee-shop-sales-dashboard/main/data/Coffee%20Shop%20Sales.xlsx"), null, true),
+				    Transactions_Sheet = Source{[Item="Transactions",Kind="Sheet"]}[Data],
+				    #"Promoted Headers" = Table.PromoteHeaders(Transactions_Sheet, [PromoteAllScalars=true]),
+				    #"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers",{{"transaction_id", Int64.Type}, {"transaction_date", type date}, {"transaction_time", type time}, {"transaction_qty", Int64.Type}, {"store_id", Int64.Type}, {"store_location", type text}, {"product_id", Int64.Type}, {"unit_price", type number}, {"product_category", type text}, {"product_type", type text}, {"product_detail", type text}}),
+				    #"Removed Duplicates" = Table.Distinct(#"Changed Type")
+				in
+				    #"Removed Duplicates"
+
